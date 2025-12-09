@@ -1,0 +1,106 @@
+// Prisma schema for Upcred - x402 Reliability & Trust Console
+// Using SQLite for local development simplicity
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// Facilitator Health Check Records
+// ============================================
+
+model FacilitatorCheck {
+  id                String   @id @default(cuid())
+  facilitatorAddr   String   // The facilitator wallet address being checked
+  rpcUrl            String   // RPC URL used for the check
+  chainId           Int      // Chain ID (should be 43113 for Fuji)
+  
+  // Results
+  status            String   // OK, LOW_BALANCE, RPC_FAIL, CONFIG_ERROR
+  balanceWei        String?  // AVAX balance in wei (stored as string for BigInt)
+  balanceAvax       Float?   // AVAX balance as float for display
+  latencyMs         Int?     // RPC response latency in milliseconds
+  errorMessage      String?  // If failed, what was the error
+  
+  // Timestamps
+  createdAt         DateTime @default(now())
+  
+  // Indexes for efficient querying
+  @@index([facilitatorAddr])
+  @@index([createdAt])
+}
+
+// ============================================
+// x402 Error Interpretations Log
+// ============================================
+
+model ErrorInterpretation {
+  id                String   @id @default(cuid())
+  
+  // Input
+  rawErrorJson      String   // The original error JSON pasted by user
+  
+  // Interpreted result
+  category          String   // FUJI_7702_UNSUPPORTED, THIRDWEB_BUNDLER_ERROR, etc.
+  summary           String   // Human-friendly one-liner
+  details           String   // Extended explanation
+  recommendedActions String  // JSON array of action strings
+  
+  // Metadata
+  createdAt         DateTime @default(now())
+  
+  @@index([category])
+  @@index([createdAt])
+}
+
+// ============================================
+// Setup Validation History
+// ============================================
+
+model SetupValidation {
+  id                String   @id @default(cuid())
+  
+  // Configuration checked
+  rpcUrl            String
+  chainId           Int
+  facilitatorAddr   String
+  agentAddr         String?  // Optional agent address
+  usesErc4337       Boolean
+  
+  // Results
+  isValid           Boolean
+  issues            String   // JSON array of issue objects
+  warnings          String   // JSON array of warning strings
+  
+  // Timestamps
+  createdAt         DateTime @default(now())
+  
+  @@index([facilitatorAddr])
+  @@index([createdAt])
+}
+
+// ============================================
+// Agent Trust Records (cached from Reap)
+// ============================================
+
+model AgentTrustCache {
+  id                String   @id @default(cuid())
+  agentAddr         String   @unique
+  
+  // Trust metrics from Reap Protocol
+  avgRating         Float    // 1-5 scale
+  totalJobs         Int
+  totalVolumeUsd    Float
+  lastFeedbackAt    DateTime?
+  
+  // Cache management
+  cachedAt          DateTime @default(now())
+  expiresAt         DateTime // When to refresh from Reap
+  
+  @@index([agentAddr])
+}
